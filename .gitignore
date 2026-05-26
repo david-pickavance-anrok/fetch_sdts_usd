@@ -1,0 +1,22 @@
+# Generated database
+anrok.duckdb
+
+# Python virtual environment
+.venv/
+
+# Seller data — never commit
+data/sdts_*.csv
+data/*_exchange_rates.csv
+data/*_economic_nexus_calcs.csv
+data/seller_integrations.csv
+data/sellers.csv
+
+# Temp files written during skill runs
+data/temp_sdts_page_*.csv
+
+# Query results (contain seller IDs)
+results/
+
+# Misc
+thingy.csv
+.DS_Store

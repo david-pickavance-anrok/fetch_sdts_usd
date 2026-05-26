@@ -1,0 +1,216 @@
+version: 2
+
+models:
+  - name: seller_daily_transaction_summary
+    description: >
+      Transaction-level health metrics aggregated daily per seller and currency.
+      Grain: one row per (seller_id, currency_code, accounting_date).
+      Built from the latest version of each transaction in transaction_versions,
+      excluding deleted rows. Monetary values (amount-based columns) are in minor
+      units (cents) matching the source.
+
+    columns:
+      - name: unique_id
+        description: >
+          Surrogate key generated from seller_id, currency_code, and accounting_date.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: seller_id
+        description: >
+          Anrok seller identifier.
+        data_tests:
+          - not_null
+
+      - name: currency_code
+        description: >
+          ISO currency code for the transactions in this row.
+        data_tests:
+          - not_null
+
+      - name: accounting_date
+        description: >
+          The accounting date (invoice date) for the transactions in this row.
+        data_tests:
+          - not_null
+
+      - name: positive_txn_count
+        description: >
+          Count of non-void transactions with amount >= 0 (sales).
+
+      - name: positive_txn_value
+        description: >
+          Sum of amount for non-void transactions with amount >= 0, in minor units.
+
+      - name: positive_tax_value
+        description: >
+          Sum of calculated tax on non-void transactions with amount >= 0, 
+          a decimal in minor units.
+
+      - name: negative_txn_count
+        description: >
+          Count of non-void transactions with amount < 0 (refunds/credits).
+
+      - name: negative_txn_value
+        description: >
+          Sum of amount for non-void transactions with amount < 0, in minor units.
+
+      - name: negative_tax_value
+        description: >
+          Sum of calculated tax on non-void transactions with amount < 0, 
+          a decimal in minor units
+
+      - name: negation_count
+        description: >
+          Count of transactions that explicitly reverse a prior transaction
+          (negation_of_transaction_id is set).
+
+      - name: negation_value
+        description: >
+          Sum of amount for negation transactions, in minor units.
+
+      - name: positive_txn_tax_date_mismatch_count
+        description: >
+          Count of positive non-void transactions where tax_date differs from
+          accounting_date, indicating Anrok used a different date for tax rate lookup.
+
+      - name: negative_txn_tax_date_mismatch_count
+        description: >
+          Count of negative non-void transactions where tax_date differs from
+          accounting_date.
+
+      - name: positive_txn_tax_date_mismatch_value
+        description: >
+          Sum of amount for positive non-void transactions with a tax date mismatch,
+          in minor units.
+
+      - name: negative_txn_tax_date_mismatch_value
+        description: >
+          Sum of amount for negative non-void transactions with a tax date mismatch,
+          in minor units.
+
+      - name: discrepancy_count
+        description: >
+          Count of normal (non-void) transactions where Anrok-computed tax differs
+          from tax actually collected on the invoice, and the discrepancy amount
+          is non-null.
+
+      - name: discrepancy_value
+        description: >
+          Sum of tax_collection_discrepancy_amount (signed) across normal (non-void)
+          transactions with a non-null discrepancy, in minor units.
+
+      - name: discrepancy_absolute_value
+        description: >
+          Sum of the absolute value of tax_collection_discrepancy_amount across
+          normal (non-void) transactions with a non-null discrepancy, in minor units.
+
+      - name: overcollected_positive_count
+        description: >
+          Count of normal (non-void) transactions with amount >= 0 (sales) where
+          the seller collected more tax than Anrok computed
+          (tax_collection_discrepancy_amount < 0).
+
+      - name: overcollected_positive_value
+        description: >
+          Sum of tax_collection_discrepancy_amount (signed, negative) for normal
+          (non-void) sales transactions where the seller overcollected tax, in
+          minor units.
+
+      - name: undercollected_positive_count
+        description: >
+          Count of normal (non-void) transactions with amount >= 0 (sales) where
+          the seller collected less tax than Anrok computed
+          (tax_collection_discrepancy_amount > 0).
+
+      - name: undercollected_positive_value
+        description: >
+          Sum of tax_collection_discrepancy_amount (signed, positive) for normal
+          (non-void) sales transactions where the seller undercollected tax, in
+          minor units.
+
+      - name: overcollected_negative_count
+        description: >
+          Count of normal (non-void) transactions with amount < 0 (refunds) where
+          the seller withheld more of the tax refund than Anrok expected
+          (tax_collection_discrepancy_amount < 0). Typically indicates the seller
+          did not refund tax to their customer that Anrok expected to be refunded.
+
+      - name: overcollected_negative_value
+        description: >
+          Sum of tax_collection_discrepancy_amount (signed, negative) for normal
+          (non-void) refund transactions where the seller overcollected relative
+          to Anrok's expectation, in minor units.
+
+      - name: undercollected_negative_count
+        description: >
+          Count of normal (non-void) transactions with amount < 0 (refunds) where
+          the seller refunded more tax than Anrok expected
+          (tax_collection_discrepancy_amount > 0). Common during migrations from
+          a prior tax engine where the seller refunds tax that Anrok does not
+          compute as owing.
+
+      - name: undercollected_negative_value
+        description: >
+          Sum of tax_collection_discrepancy_amount (signed, positive) for normal
+          (non-void) refund transactions where the seller undercollected relative
+          to Anrok's expectation, in minor units.
+
+      - name: txn_with_vat_id_count
+        description: >
+          Count of transactions where the customer provided at least one tax ID
+          (e.g. EU VRN), which may trigger reverse charge or VRN validation.
+
+      - name: txn_with_vat_id_value
+        description: >
+          Sum of amount for transactions with a customer tax ID, in minor units.
+
+      - name: txn_with_declared_exemption_count
+        description: >
+          Count of transactions with an active declared tax exemption, where
+          either the transaction is marked exempt or a customer exemption is present.
+
+      - name: txn_with_declared_exemption_value
+        description: >
+          Sum of amount for transactions with a declared tax exemption, in minor units.
+
+      - name: void_txn_count
+        description: >
+          Count of voided (cancelled) transactions. High void rates may indicate
+          integration issues or frequent order cancellations.
+
+      - name: multi_version_txn_count
+        description: >
+          Count of transactions recalculated at least once after initial creation
+          (version > 1). Causes include certificate uploads, rate changes, or
+          product remapping.
+
+      - name: should_collect_false_count
+        description: >
+          Count of transactions where should_collect_tax_if_allowed is false,
+          meaning Anrok calculated tax but did not add it to the invoice.
+
+      - name: ship_from_present_count
+        description: >
+          Count of transactions that have a ship-from address. Missing ship-from
+          addresses prevent origin-based sourcing rules from being applied.
+
+      - name: tax_inclusive_txn_count
+        description: >
+          Count of transactions containing at least one line item with
+          isTaxIncludedInAmount set to true.
+
+      - name: distinct_product_count
+        description: >
+          Total distinct products seen across all transactions in this group,
+          based on productInternalId from line items.
+
+      - name: distinct_customer_count
+        description: >
+          Count of distinct customer IDs across transactions in this group.
+
+      - name: total_txn_count
+        description: >
+          Total number of transactions in this group. Serves as the denominator
+          for rate calculations on the other count columns.
